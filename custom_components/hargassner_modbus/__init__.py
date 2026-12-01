@@ -32,6 +32,7 @@ from .registers import (
     active_registers,
     all_categories_registers,
     basis_registers,
+    registers_with_gate_dependencies,
 )
 from .services import async_setup_services, async_unload_services
 
@@ -64,11 +65,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     registers, gate_filter = await hass.async_add_executor_job(
         select_registers, entry.options
     )
+    poll_registers = await hass.async_add_executor_job(
+        registers_with_gate_dependencies, registers
+    )
 
     hub = HargassnerHub(host, port, slave)
 
     coordinator = HargassnerCoordinator(
-        hass, entry, hub, registers, scan_interval, gate_filter, request_delay
+        hass,
+        entry,
+        hub,
+        registers,
+        scan_interval,
+        gate_filter,
+        request_delay,
+        poll_registers=poll_registers,
     )
     # First refresh populates gate_active, which decides which entities to create.
     await coordinator.async_config_entry_first_refresh()
