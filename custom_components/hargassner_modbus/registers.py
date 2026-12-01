@@ -125,3 +125,28 @@ def basis_registers() -> list[RegisterDef]:
         r for r in all_registers().values()
         if r.platform != "unsupported" and r.basis
     ]
+
+
+def registers_with_gate_dependencies(
+    registers: list[RegisterDef],
+) -> list[RegisterDef]:
+    """Include master registers required to evaluate selected register gates.
+
+    Gate masters are polled for presence detection, but remain internal and are
+    not exposed as entities unless they were explicitly selected.
+    """
+    all_regs = all_registers()
+    by_synonym = {r.synonym: r for r in all_regs.values() if r.synonym}
+    needed_keys = {reg.key for reg in registers}
+    pending = list(registers)
+
+    while pending:
+        reg = pending.pop()
+        if not reg.gate:
+            continue
+        gate_reg = by_synonym.get(reg.gate)
+        if gate_reg and gate_reg.key not in needed_keys:
+            needed_keys.add(gate_reg.key)
+            pending.append(gate_reg)
+
+    return [reg for reg in all_regs.values() if reg.key in needed_keys]
