@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.2] - 2026-12-01
+
+### Fixed
+- **Basis preset component detection.** The Basis preset now also polls the
+  master registers required to evaluate component gates. These internal
+  registers are not exposed as entities unless explicitly selected, so
+  dependent sensors are correctly hidden when their component is absent.
+
 All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/), and this project adheres to
 [Semantic Versioning](https://semver.org/).
@@ -57,6 +65,7 @@ Initial release.
 - Delayed refresh after writes so new values appear quickly.
 - Floorplan dashboard (under `dashboards/`) that adapts to the installation.
 
+[0.2.2]: https://github.com/AWSb24/hargassner_modbus/releases/tag/v0.2.2
 [0.2.1]: https://github.com/AWSb24/hargassner_modbus/releases/tag/v0.2.1
 [0.2.0]: https://github.com/AWSb24/hargassner_modbus/releases/tag/v0.2.0
 [0.1.0]: https://github.com/AWSb24/hargassner_modbus/releases/tag/v0.1.0
