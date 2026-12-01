@@ -39,6 +39,7 @@ class HargassnerCoordinator(DataUpdateCoordinator[dict[str, object]]):
         scan_interval: int,
         gate_filter: bool = True,
         request_delay: float = 0.0,
+        poll_registers: list[RegisterDef] | None = None,
     ) -> None:
         super().__init__(
             hass,
@@ -48,20 +49,28 @@ class HargassnerCoordinator(DataUpdateCoordinator[dict[str, object]]):
         )
         self.config_entry = entry
         self.hub = hub
+        # Keep entity selection separate from the registers needed internally
+        # to evaluate component gates (e.g. the Basis preset omits some masters).
         self.registers = registers
+        self._entity_register_keys = {r.key for r in registers}
+        polling_registers = poll_registers if poll_registers is not None else registers
         # optional pause (seconds) between individual reads to relieve the controller
         self._request_delay = request_delay
         # When True, only entities of installed components (gate active) are
         # created; when False, every selected register gets an entity.
         self.gate_filter = gate_filter
-        self.reg_by_key = {r.key: r for r in registers}
-        self._syn2key = {r.synonym: r.key for r in registers if r.synonym}
+        self.reg_by_key = {r.key: r for r in polling_registers}
+        self._syn2key = {r.synonym: r.key for r in polling_registers if r.synonym}
         self.gate_active: dict[str, bool] = {}
         # Read masters before their dependents so an inactive subtree can be
         # skipped (one Modbus request per register; the controller rejects blocks
         # that contain an undefined address, so we never merge registers).
-        self._read_order = sorted(registers, key=self._gate_depth)
-        _LOGGER.debug("Polling %d registers (gate-ordered)", len(registers))
+        self._read_order = sorted(polling_registers, key=self._gate_depth)
+        _LOGGER.debug(
+            "Polling %d registers (%d entities, gate-ordered)",
+            len(polling_registers),
+            len(registers),
+        )
 
     def should_create(self, reg: RegisterDef) -> bool:
         """Whether an entity should be created for this register.
@@ -69,7 +78,10 @@ class HargassnerCoordinator(DataUpdateCoordinator[dict[str, object]]):
         With gate_filter on, registers of a not-installed component (gate
         inactive after the first poll) are not instantiated at all.
         """
-        return not self.gate_filter or self.gate_active.get(reg.key, True)
+        return (
+            reg.key in self._entity_register_keys
+            and (not self.gate_filter or self.gate_active.get(reg.key, True))
+        )
 
     def _gate_depth(self, reg: RegisterDef) -> int:
         """Length of the register's gate chain (0 = no gate)."""
